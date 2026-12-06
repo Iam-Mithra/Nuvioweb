@@ -27,6 +27,17 @@
     </style>
 </head>
 <body>
+    <div id="error-log" style="color: #ff5555; background: #1e1e2e; padding: 20px; font-family: monospace; display: none; white-space: pre-wrap; word-break: break-all; position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 999999; overflow: auto;"></div>
+    <script>
+      window.addEventListener('error', function(e) {
+        var el = document.getElementById('error-log');
+        if (el) { el.style.display = 'block'; el.innerText += '\n[ERROR]: ' + (e.message || e.error || e) + '\n' + (e.error ? e.error.stack : ''); }
+      });
+      window.addEventListener('unhandledrejection', function(e) {
+        var el = document.getElementById('error-log');
+        if (el) { el.style.display = 'block'; el.innerText += '\n[UNHANDLED REJECTION]: ' + (e.reason && e.reason.stack ? e.reason.stack : e.reason); }
+      });
+    </script>
     <canvas id="ComposeTarget"></canvas>
     <script>
         if ('serviceWorker' in navigator) {

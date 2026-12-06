@@ -6,12 +6,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 
+import coil3.request.CachePolicy
+
 @Composable
 actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) {}
 
 actual fun platformExitApp() {}
 
-internal actual fun ImageLoader.Builder.configurePlatformImageLoader(): ImageLoader.Builder = this
+internal actual fun ImageLoader.Builder.configurePlatformImageLoader(): ImageLoader.Builder =
+    diskCachePolicy(CachePolicy.DISABLED)
 
 internal actual val platformProvidesImageLoader: Boolean = false
 
