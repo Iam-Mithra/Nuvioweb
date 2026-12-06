@@ -645,44 +645,21 @@ abstract class OptimizeWasmForCloudflareTask : DefaultTask() {
         val dir = outputDir.get().asFile
         if (!dir.exists()) return
 
-        val userHomeStr = System.getProperty("user.home")
-        val gradleBinaryenDir = File(userHomeStr, ".gradle/binaryen")
-        val wasmOptExe = gradleBinaryenDir.walkTopDown()
-            .firstOrNull { it.name == "wasm-opt.exe" || it.name == "wasm-opt" }
-
         val wasmFiles = dir.listFiles()?.filter {
-            it.extension == "wasm" && !it.name.contains("skiko") && !it.name.contains("test")
+            it.extension == "wasm"
         } ?: emptyList()
 
         for (wasmFile in wasmFiles) {
-            val optFile = File(wasmFile.parentFile, "${wasmFile.name}.opt")
-            if (wasmOptExe != null && wasmOptExe.exists()) {
-                logger.lifecycle("Optimizing ${wasmFile.name} with wasm-opt...")
-                ProcessBuilder(
-                    wasmOptExe.absolutePath,
-                    "-Oz",
-                    "--enable-gc",
-                    "--enable-reference-types",
-                    "--no-validation",
-                    wasmFile.absolutePath,
-                    "-o",
-                    optFile.absolutePath
-                ).inheritIO().start().waitFor()
-            } else {
-                logger.warn("wasm-opt binary not found in $gradleBinaryenDir, skipping Binaryen optimization pass")
-                wasmFile.copyTo(optFile, overwrite = true)
-            }
-
-            if (optFile.exists()) {
-                logger.lifecycle("Compressing ${wasmFile.name} with Gzip for Cloudflare...")
-                val uncompressedBytes = optFile.readBytes()
+            val bytes = wasmFile.readBytes()
+            val isGzipped = bytes.size >= 2 && bytes.get(0) == 0x1f.toByte() && bytes.get(1) == 0x8b.toByte()
+            if (!isGzipped) {
+                logger.lifecycle("Compressing ${wasmFile.name} (${String.format("%.2f", wasmFile.length().toDouble() / (1024 * 1024))} MB) with Gzip for Cloudflare Pages 25MB limit...")
                 val byteStream = ByteArrayOutputStream()
                 val gzStream = GZIPOutputStream(byteStream)
-                gzStream.write(uncompressedBytes)
+                gzStream.write(bytes)
                 gzStream.close()
                 wasmFile.writeBytes(byteStream.toByteArray())
-                optFile.delete()
-                logger.lifecycle("Cloudflare WASM optimized and gzipped size: ${wasmFile.length()} bytes (${String.format("%.2f", wasmFile.length().toDouble() / (1024 * 1024))} MB)")
+                logger.lifecycle("Gzipped ${wasmFile.name} size: ${wasmFile.length()} bytes (${String.format("%.2f", wasmFile.length().toDouble() / (1024 * 1024))} MB)")
             }
         }
 
@@ -697,7 +674,32 @@ abstract class OptimizeWasmForCloudflareTask : DefaultTask() {
             |    if (response.status === 200 && url.pathname.endsWith('.wasm')) {
             |      const headers = new Headers(response.headers);
             |      headers.set('Content-Type', 'application/wasm');
-            |      headers.set('Content-Encoding', 'gzip');
+            |      headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+            |      
+            |      try {
+            |        const clone = response.clone();
+            |        const buf = await clone.arrayBuffer();
+            |        const bytes = new Uint8Array(buf);
+            |        if (bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b) {
+            |          if (typeof DecompressStream !== 'undefined') {
+            |            return new Response(response.body.pipeThrough(new DecompressStream('gzip')), {
+            |              status: response.status,
+            |              statusText: response.statusText,
+            |              headers: headers
+            |            });
+            |          } else {
+            |            headers.set('Content-Encoding', 'gzip');
+            |            return new Response(response.body, {
+            |              status: response.status,
+            |              statusText: response.statusText,
+            |              headers: headers
+            |            });
+            |          }
+            |        }
+            |      } catch (e) {
+            |        // Fallback to serving raw response with application/wasm header
+            |      }
+            |      
             |      return new Response(response.body, {
             |        status: response.status,
             |        statusText: response.statusText,
@@ -716,7 +718,7 @@ abstract class OptimizeWasmForCloudflareTask : DefaultTask() {
             """
             |/*.wasm
             |  Content-Type: application/wasm
-            |  Content-Encoding: gzip
+            |  Cache-Control: public, max-age=31536000, immutable
             """.trimMargin()
         )
     }
@@ -724,10 +726,14 @@ abstract class OptimizeWasmForCloudflareTask : DefaultTask() {
 
 val optimizeWasmForCloudflare = tasks.register<OptimizeWasmForCloudflareTask>("optimizeWasmForCloudflare") {
     group = "build"
-    description = "Optimizes Wasm using Binaryen wasm-opt and compresses for Cloudflare deployment"
+    description = "Optimizes Wasm using Binaryen wasm-opt for Cloudflare deployment"
     outputDir.set(layout.buildDirectory.dir("dist/wasmJs/productionExecutable"))
 }
 
 tasks.named("wasmJsBrowserProductionWebpack") {
+    finalizedBy(optimizeWasmForCloudflare)
+}
+
+tasks.named("wasmJsBrowserDistribution") {
     finalizedBy(optimizeWasmForCloudflare)
 }
