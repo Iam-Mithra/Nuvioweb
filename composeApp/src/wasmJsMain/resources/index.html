@@ -48,6 +48,31 @@
             });
         }
     </script>
+    <script>
+      (function() {
+        const originalFetch = window.fetch;
+        window.fetch = async function() {
+          const response = await originalFetch.apply(this, arguments);
+          const url = typeof arguments[0] === 'string' ? arguments[0] : (arguments[0] && arguments[0].url ? arguments[0].url : '');
+          if (url.includes('.wasm') || (response.headers.get('content-type') || '').includes('wasm')) {
+            const cloned = response.clone();
+            const buffer = await cloned.arrayBuffer();
+            const bytes = new Uint8Array(buffer);
+            // Check for gzip magic header: 0x1F 0x8B
+            if (bytes.length >= 2 && bytes[0] === 0x1F && bytes[1] === 0x8B) {
+              console.log('[WASM Loader] Detected gzipped WASM response for ' + url + '. Decompressing with DecompressionStream...');
+              const decompressedStream = response.body.pipeThrough(new DecompressionStream('gzip'));
+              return new Response(decompressedStream, {
+                status: response.status,
+                statusText: response.statusText,
+                headers: { 'Content-Type': 'application/wasm' }
+              });
+            }
+          }
+          return response;
+        };
+      })();
+    </script>
     <script src="composeApp.js"></script>
 </body>
 </html>

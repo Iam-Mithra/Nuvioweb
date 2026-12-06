@@ -681,8 +681,8 @@ abstract class OptimizeWasmForCloudflareTask : DefaultTask() {
             |        const buf = await clone.arrayBuffer();
             |        const bytes = new Uint8Array(buf);
             |        if (bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b) {
-            |          if (typeof DecompressStream !== 'undefined') {
-            |            return new Response(response.body.pipeThrough(new DecompressStream('gzip')), {
+            |          if (typeof DecompressionStream !== 'undefined') {
+            |            return new Response(response.body.pipeThrough(new DecompressionStream('gzip')), {
             |              status: response.status,
             |              statusText: response.statusText,
             |              headers: headers
