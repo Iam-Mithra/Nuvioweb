@@ -2,54 +2,52 @@
 
   <img src="https://nuvio.tv/assets/nuvio-app-logo-wordmark.webp" alt="Nuvio" width="320" />
 
+  <h1>Nuvio Web</h1>
+
   <p>
-    A free, open-source media app for your phone, your desktop, and the TV you already own.
+    A free, open-source media Web & Progressive Web App (PWA) built with Compose Multiplatform (Wasm / JS).
     <br />
-    Bring your own sources. Nuvio turns them into a library with artwork, ratings, subtitles, and your place saved on every screen.
+    Bring your own sources. Nuvio Web turns them into a library with artwork, ratings, subtitles, and your place saved directly in your browser.
   </p>
 
-  [Website](https://nuvio.tv) · [GitHub releases](https://github.com/NuvioMedia/NuvioMobile/releases/latest) · [Support Nuvio](https://nuvio.tv/support)
+  [Website](https://nuvio.tv) · [GitHub Repository](https://github.com/NuvioMedia/NuvioMobile) · [Support Nuvio](https://nuvio.tv/support)
 
 </div>
 
-## Get Nuvio Mobile
+## Overview
 
-- [Android on Google Play](https://play.google.com/store/apps/details?id=com.nuvio.app)
-- [Android APK](https://github.com/NuvioMedia/NuvioMobile/releases/latest)
-- iOS via AltStore or SideStore: add [this source URL](https://raw.githubusercontent.com/NuvioMedia/NuvioMobile/cmp-rewrite/store.json) in the app's Sources section, then install Nuvio.
-- iOS beta builds: add [the beta source URL](https://raw.githubusercontent.com/NuvioMedia/NuvioMobile/cmp-rewrite/store-beta.json) instead to get pre-releases as well.
+**Nuvio Web** is the Progressive Web App (PWA) port and web edition of Nuvio, powered by **Compose Multiplatform** targeting WebAssembly / Kotlin/JS (`wasmJs`).
 
-## Build from source
+## Attribution & Acknowledgments
 
-```bash
-git clone https://github.com/NuvioMedia/NuvioMobile.git
-cd NuvioMobile
-```
+This project is directly based on the original work of the **[Nuvio / Nuvio Mobile](https://github.com/NuvioMedia/NuvioMobile)** project by the Nuvio Media team and contributors. All core application design, architectural foundations, and features originate from the Nuvio Mobile project. We gratefully acknowledge and credit the original Nuvio Mobile authors and open-source contributors.
 
-### Android
+## Setup & Build Instructions
 
-Android development requires Android Studio and the Android SDK.
+### Prerequisites
 
-```bash
-./gradlew :androidApp:assembleFullDebug
-```
+- Java Development Kit (JDK 17 or higher recommended)
+- Node.js (managed automatically via Gradle / Kotlin Wasm plugin during build)
 
-### iOS
+### Development Server (PWA Live Launch)
 
-iOS development requires macOS and Xcode.
+To run the local development server with hot-reloading for WebAssembly/JS:
 
 ```bash
-env NUVIO_IOS_DISTRIBUTION=full xcodebuild \
-  -project iosApp/iosApp.xcodeproj \
-  -scheme iosApp \
-  -configuration Debug \
-  -sdk iphonesimulator \
-  -derivedDataPath build/ios-derived-full-simulator \
-  CODE_SIGNING_ALLOWED=NO \
-  build
+./gradlew :composeApp:wasmJsBrowserDevelopmentRun
 ```
 
-The shared app is built with Kotlin Multiplatform and Compose Multiplatform.
+Once started, navigate to `http://localhost:8080` (or the port specified in terminal output) to view and test the application in your browser.
+
+### Production Build (PWA Distribution)
+
+To build the static Progressive Web App distribution bundle for deployment:
+
+```bash
+./gradlew :composeApp:wasmJsBrowserDistribution
+```
+
+The compiled web assets and PWA files will be generated in `composeApp/build/dist/wasmJs/productionExecutable/`.
 
 ## License
 
