@@ -1,0 +1,6 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "nuvio-web",
+  "pages_build_output_dir": "composeApp/build/dist/wasmJs/productionExecutable",
+  "compatibility_date": "2026-03-01"
+}

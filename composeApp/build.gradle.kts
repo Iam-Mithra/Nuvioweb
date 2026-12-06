@@ -13,11 +13,14 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.plugin.mpp.TestExecutable
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
+import java.io.ByteArrayOutputStream
+import java.io.File
 import java.net.URI
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.util.Properties
+import java.util.zip.GZIPOutputStream
 
 abstract class GenerateRuntimeConfigsTask : DefaultTask() {
     @get:OutputDirectory
@@ -631,4 +634,100 @@ composeCompiler {
 
 tasks.named("compileProductionExecutableKotlinWasmJsOptimize") {
     enabled = false
+}
+
+abstract class OptimizeWasmForCloudflareTask : DefaultTask() {
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun optimize() {
+        val dir = outputDir.get().asFile
+        if (!dir.exists()) return
+
+        val userHomeStr = System.getProperty("user.home")
+        val gradleBinaryenDir = File(userHomeStr, ".gradle/binaryen")
+        val wasmOptExe = gradleBinaryenDir.walkTopDown()
+            .firstOrNull { it.name == "wasm-opt.exe" || it.name == "wasm-opt" }
+
+        val wasmFiles = dir.listFiles()?.filter {
+            it.extension == "wasm" && !it.name.contains("skiko") && !it.name.contains("test")
+        } ?: emptyList()
+
+        for (wasmFile in wasmFiles) {
+            val optFile = File(wasmFile.parentFile, "${wasmFile.name}.opt")
+            if (wasmOptExe != null && wasmOptExe.exists()) {
+                logger.lifecycle("Optimizing ${wasmFile.name} with wasm-opt...")
+                ProcessBuilder(
+                    wasmOptExe.absolutePath,
+                    "-Oz",
+                    "--enable-gc",
+                    "--enable-reference-types",
+                    "--no-validation",
+                    wasmFile.absolutePath,
+                    "-o",
+                    optFile.absolutePath
+                ).inheritIO().start().waitFor()
+            } else {
+                logger.warn("wasm-opt binary not found in $gradleBinaryenDir, skipping Binaryen optimization pass")
+                wasmFile.copyTo(optFile, overwrite = true)
+            }
+
+            if (optFile.exists()) {
+                logger.lifecycle("Compressing ${wasmFile.name} with Gzip for Cloudflare...")
+                val uncompressedBytes = optFile.readBytes()
+                val byteStream = ByteArrayOutputStream()
+                val gzStream = GZIPOutputStream(byteStream)
+                gzStream.write(uncompressedBytes)
+                gzStream.close()
+                wasmFile.writeBytes(byteStream.toByteArray())
+                optFile.delete()
+                logger.lifecycle("Cloudflare WASM optimized and gzipped size: ${wasmFile.length()} bytes (${String.format("%.2f", wasmFile.length().toDouble() / (1024 * 1024))} MB)")
+            }
+        }
+
+        // Write _worker.js for Cloudflare Pages / Workers header handling
+        val workerJsFile = dir.resolve("_worker.js")
+        workerJsFile.writeText(
+            """
+            |export default {
+            |  async fetch(request, env) {
+            |    const url = new URL(request.url);
+            |    const response = await env.ASSETS.fetch(request);
+            |    if (response.status === 200 && url.pathname.endsWith('.wasm')) {
+            |      const headers = new Headers(response.headers);
+            |      headers.set('Content-Type', 'application/wasm');
+            |      headers.set('Content-Encoding', 'gzip');
+            |      return new Response(response.body, {
+            |        status: response.status,
+            |        statusText: response.statusText,
+            |        headers: headers
+            |      });
+            |    }
+            |    return response;
+            |  }
+            |};
+            """.trimMargin()
+        )
+
+        // Write _headers for static server fallback
+        val headersFile = dir.resolve("_headers")
+        headersFile.writeText(
+            """
+            |/*.wasm
+            |  Content-Type: application/wasm
+            |  Content-Encoding: gzip
+            """.trimMargin()
+        )
+    }
+}
+
+val optimizeWasmForCloudflare = tasks.register<OptimizeWasmForCloudflareTask>("optimizeWasmForCloudflare") {
+    group = "build"
+    description = "Optimizes Wasm using Binaryen wasm-opt and compresses for Cloudflare deployment"
+    outputDir.set(layout.buildDirectory.dir("dist/wasmJs/productionExecutable"))
+}
+
+tasks.named("wasmJsBrowserProductionWebpack") {
+    finalizedBy(optimizeWasmForCloudflare)
 }

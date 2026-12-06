@@ -1,0 +1,13 @@
+{
+  "name": "nuvio-web",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "gradlew :composeApp:wasmJsBrowserProductionWebpack",
+    "deploy": "wrangler pages deploy",
+    "deploy:ci": "wrangler pages deploy --commit-dirty=true"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
