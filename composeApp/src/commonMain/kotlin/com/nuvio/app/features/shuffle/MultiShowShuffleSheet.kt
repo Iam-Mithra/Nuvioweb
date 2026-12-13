@@ -10,9 +10,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -27,6 +28,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,18 +44,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.Chip
-import com.nuvio.app.core.ui.DialogSurface
+import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioPrimaryButton
 import com.nuvio.app.core.ui.NuvioTokens
+import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.library.LibraryItem
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -65,6 +69,8 @@ internal fun MultiShowShuffleSheet(
     onDismiss: () -> Unit,
     onPlayCandidate: (MultiShowCandidateEpisode) -> Unit,
 ) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
     val tokens = MaterialTheme.nuvio
 
     val tvShows = remember(availableShows) {
@@ -140,16 +146,27 @@ internal fun MultiShowShuffleSheet(
 
     val episodeCount = picker?.count(includeWatched) ?: 0
 
-    DialogSurface(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-        modifier = Modifier
-            .fillMaxWidth()
-            .widthIn(max = 520.dp)
-            .padding(16.dp),
+    fun dismiss(after: () -> Unit = {}) {
+        scope.launch {
+            dismissNuvioBottomSheet(sheetState) {
+                onDismiss()
+                after()
+            }
+        }
+    }
+
+    NuvioModalBottomSheet(
+        onDismissRequest = { dismiss() },
+        sheetState = sheetState,
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 640.dp)
+                .imePadding()
+                .navigationBarsPadding()
+                .padding(horizontal = tokens.spacing.sheetPadding)
+                .padding(bottom = nuvioSafeBottomPadding(tokens.spacing.sheetPadding)),
             verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12),
         ) {
             Row(
@@ -173,7 +190,7 @@ internal fun MultiShowShuffleSheet(
                         color = tokens.colors.textPrimary,
                     )
                 }
-                IconButton(onClick = onDismiss) {
+                IconButton(onClick = { dismiss() }) {
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Close",
@@ -227,7 +244,7 @@ internal fun MultiShowShuffleSheet(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 380.dp),
+                    .weight(1f, fill = false),
                 verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
             ) {
                 items(tvShows, key = { it.id }) { show ->
@@ -348,8 +365,7 @@ internal fun MultiShowShuffleSheet(
                 onClick = {
                     val picked = picker?.pick(includeWatched)
                     if (picked != null) {
-                        onDismiss()
-                        onPlayCandidate(picked)
+                        dismiss { onPlayCandidate(picked) }
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
