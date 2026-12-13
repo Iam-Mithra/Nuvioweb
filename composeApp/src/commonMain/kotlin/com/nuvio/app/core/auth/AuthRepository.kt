@@ -54,6 +54,8 @@ object AuthRepository {
                 email = null,
                 isAnonymous = true,
             )
+        } else if (!AuthStorage.loadFlag(KEY_HAD_ACCOUNT_SESSION)) {
+            signInAnonymously()
         }
 
         sessionStatusJob = scope.launch {

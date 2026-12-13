@@ -116,6 +116,10 @@ internal fun AppGate(
         MemberAccessRepository.ensureStarted()
         ProfileRepository.loadCachedProfiles()
         AvatarRepository.fetchAvatars()
+        kotlinx.coroutines.delay(3000L)
+        if (AuthRepository.state.value is AuthState.Loading) {
+            AuthRepository.signInAnonymously()
+        }
     }
 
     val authState by AuthRepository.state.collectAsStateWithLifecycle()
