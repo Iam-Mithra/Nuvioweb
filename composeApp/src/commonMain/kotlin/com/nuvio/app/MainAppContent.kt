@@ -1463,6 +1463,25 @@ internal fun MainAppContent(
                                 },
                                 onDownloadsClick = { navController.navigate(DownloadsRoute(downloadsTitle)) },
                                 onCalendarClick = { navController.navigate(CalendarRoute(calendarTitle)) },
+                                onMultiShowShufflePlay = { candidate ->
+                                    val streamLaunchId = com.nuvio.app.features.streams.StreamLaunchStore.put(
+                                        com.nuvio.app.features.streams.StreamLaunch(
+                                            profileId = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId,
+                                            type = candidate.parentMetaType,
+                                            videoId = candidate.video.id,
+                                            parentMetaId = candidate.parentMetaId,
+                                            parentMetaType = candidate.parentMetaType,
+                                            title = candidate.parentShowTitle,
+                                            poster = candidate.parentPosterUrl,
+                                            seasonNumber = candidate.video.season,
+                                            episodeNumber = candidate.video.episode,
+                                            episodeTitle = candidate.video.title,
+                                            episodeThumbnail = candidate.video.thumbnail,
+                                            pauseDescription = candidate.video.overview,
+                                        )
+                                    )
+                                    navController.navigate(com.nuvio.app.navigation.StreamRoute(launchId = streamLaunchId, title = candidate.parentShowTitle))
+                                },
                                 onContinueWatchingClick = onContinueWatchingClick,
                                 onContinueWatchingLongPress = onContinueWatchingLongPress,
                                 onSwitchProfile = onSwitchProfile,

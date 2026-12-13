@@ -46,6 +46,7 @@ import nuvio.composeapp.generated.resources.library_sort_provider_order
 import nuvio.composeapp.generated.resources.library_sort_released_asc
 import nuvio.composeapp.generated.resources.library_sort_released_desc
 import org.jetbrains.compose.resources.stringResource
+import com.nuvio.app.core.ui.Chip
 
 @Composable
 internal fun LibrarySavedControls(
@@ -60,6 +61,7 @@ internal fun LibrarySavedControls(
     onYearSelected: (String?) -> Unit,
     onWatchedFilterSelected: (LibraryWatchedFilter) -> Unit,
     onSortSelected: (LibrarySortOption) -> Unit,
+    onMultiShowShuffleClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val sortOptions = availableLibrarySortOptions(sourceMode)
@@ -74,6 +76,13 @@ internal fun LibrarySavedControls(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            if (onMultiShowShuffleClick != null) {
+                Chip(
+                    label = "🔀 Multi-Show Shuffle",
+                    selected = false,
+                    onClick = onMultiShowShuffleClick,
+                )
+            }
             if (layoutMode == LibraryLayoutMode.VERTICAL && sourceMode.isRemoteTrackingSource) {
                 val selectedSection = verticalProjection.availableSections
                     .firstOrNull { section -> section.type == verticalProjection.selectedSectionKey }

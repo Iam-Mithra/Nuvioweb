@@ -60,6 +60,23 @@ internal object EpisodeShuffleRepository {
         }
     }.isSuccess
 
+    fun loadPresets(profileId: Int = ProfileRepository.activeProfileId): List<MultiShowShufflePreset> = runCatching {
+        EpisodeShuffleStorage.loadPresets(profileId)?.let { json.decodeFromString<List<MultiShowShufflePreset>>(it) }
+    }.getOrNull() ?: emptyList()
+
+    fun savePreset(preset: MultiShowShufflePreset, profileId: Int = ProfileRepository.activeProfileId): Boolean = runCatching {
+        val current = loadPresets(profileId).filterNot { it.id == preset.id }
+        val updated = current + preset
+        EpisodeShuffleStorage.savePresets(profileId, json.encodeToString(updated))
+        true
+    }.getOrDefault(false)
+
+    fun deletePreset(presetId: String, profileId: Int = ProfileRepository.activeProfileId): Boolean = runCatching {
+        val updated = loadPresets(profileId).filterNot { it.id == presetId }
+        EpisodeShuffleStorage.savePresets(profileId, json.encodeToString(updated))
+        true
+    }.getOrDefault(false)
+
     fun clearLocalState() {
         loadedProfileId = null
         state.value = EpisodeShuffleProfile()
@@ -70,4 +87,6 @@ internal object EpisodeShuffleRepository {
 internal expect object EpisodeShuffleStorage {
     fun load(profileId: Int): String?
     fun save(profileId: Int, payload: String)
+    fun loadPresets(profileId: Int): String?
+    fun savePresets(profileId: Int, payload: String)
 }

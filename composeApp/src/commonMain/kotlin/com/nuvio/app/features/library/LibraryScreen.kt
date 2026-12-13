@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.GridView
@@ -33,6 +34,8 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.ViewAgenda
+import com.nuvio.app.features.shuffle.MultiShowCandidateEpisode
+import com.nuvio.app.features.shuffle.MultiShowShuffleSheet
 import com.nuvio.app.core.ui.DisintegratingContainer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -116,11 +119,17 @@ fun LibraryScreen(
     onPreviewLongClick: ((MetaPreview) -> Unit)? = null,
     onDownloadsClick: (() -> Unit)? = null,
     onCalendarClick: (() -> Unit)? = null,
+    onMultiShowShufflePlay: ((MultiShowCandidateEpisode) -> Unit)? = null,
     disintegrationRequest: DisintegrationRequest<String>? = null,
 ) {
+    var showMultiShowShuffleSheet by remember { mutableStateOf(false) }
     val uiState by remember {
         LibraryRepository.ensureLoaded()
         LibraryRepository.uiState
+    }.collectAsStateWithLifecycle()
+    val watchProgressUiState by remember {
+        com.nuvio.app.features.watchprogress.WatchProgressRepository.ensureLoaded()
+        com.nuvio.app.features.watchprogress.WatchProgressRepository.uiState
     }.collectAsStateWithLifecycle()
     val libraryPosterPattern by remember {
         CustomPosterUrlRepository.ensureLoaded()
@@ -529,6 +538,7 @@ fun LibraryScreen(
                                 onYearSelected = { year -> libraryYear = year },
                                 onWatchedFilterSelected = { filter -> libraryWatchedFilterName = filter.name },
                                 onSortSelected = LibraryDisplaySettingsRepository::setSortOption,
+                                onMultiShowShuffleClick = { showMultiShowShuffleSheet = true },
                                 modifier = libraryContentTransitionModifier()
                                     .padding(horizontal = 16.dp),
                             )
@@ -559,6 +569,19 @@ fun LibraryScreen(
                 }
             }
         }
+    }
+
+    if (showMultiShowShuffleSheet) {
+        MultiShowShuffleSheet(
+            availableShows = uiState.items,
+            progressEntries = watchProgressUiState.entries,
+            watchedKeys = watchedUiState.watchedKeys,
+            onDismiss = { showMultiShowShuffleSheet = false },
+            onPlayCandidate = { candidate ->
+                showMultiShowShuffleSheet = false
+                onMultiShowShufflePlay?.invoke(candidate)
+            },
+        )
     }
 }
 
